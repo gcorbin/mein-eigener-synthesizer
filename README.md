@@ -7,12 +7,12 @@ SPDX-License-Identifier: CC0-1.0
 
 ## Install 
 
-Set up a virtual environment (optional) and install dependencies:
+Set up a virtual environment (optional) and install the package
 
 ```shell
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements
+pip install .
 ```
 
 ## Set-up and run 
