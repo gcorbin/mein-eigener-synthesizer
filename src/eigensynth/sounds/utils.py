@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC0-1.0
 import numpy as np
 
+
 __all__ = ['normalize']
 
 

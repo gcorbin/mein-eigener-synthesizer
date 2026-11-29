@@ -7,7 +7,7 @@ import sounddevice as sd
 import numpy as np
 
 from eigensynth.time import samples
-from sounds import play_sound
+from eigensynth.sounds import play_sound
 
 
 def main():
@@ -20,10 +20,11 @@ def main():
 
     t = samples(samplerate, duration)
 
-    sine_sound = np.sin(2.*np.pi*base_frequency*t) *np.exp(-np.log(2.)/halflife*t)
-    for dev in enumerate(sd.query_devices()):
-        print(dev)
-        play_sound(sound=sine_sound, samplerate=samplerate, blocking=True, device=dev)
+    sine_sound = np.sin(2.*np.pi*base_frequency*t) * np.exp(-np.log(2.)/halflife*t)
+    for dev_idx, dev in enumerate(sd.query_devices()):
+        if dev['max_output_channels'] > 0:
+            print(f"{dev_idx}: {dev!r}")
+            play_sound(sound=sine_sound, samplerate=samplerate, blocking=True, device=dev_idx)
     return 0
 
 

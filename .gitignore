@@ -8,7 +8,8 @@
 !README.md
 !requirements.txt
 
-!/*.py
-!eigensynth/
-!eigensynth/**/*.py
+!src/
+!src/eigensynth/
+!tests/
+!**/*.py
 !LICENSES/*.txt

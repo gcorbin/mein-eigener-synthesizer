@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: None
 #
 # SPDX-License-Identifier: CC0-1.0
+import os
 import sys
 from argparse import ArgumentParser
 from dataclasses import dataclass, field
@@ -15,6 +16,8 @@ from eigensynth.instrument import Instrument
 from eigensynth.space import String, Beam, CylindricalShell
 from eigensynth.sounds import convert_for_sounddevice
 from eigensynth.time import samples
+
+from keyboard_input.tty import SingleKeyInput
 
 
 @dataclass
@@ -67,11 +70,23 @@ def main():
                          callback=_fill_output_stream) as stream:
         print(f"Synthesizer streaming to device {stream.device}: '{sd.query_devices(stream.device)["name"]}'.\n"
               f"Press Enter to exit the program.")
-        listener = keyboard.Listener(
-            on_press=lambda key: on_press(key, sound_lib),
-            suppress=True)
-        listener.start()
-        listener.join()
+        session_type = os.environ.get('XDG_SESSION_TYPE', default='unknown')
+        if session_type in ('wayland', 'unknown'):
+            print(f"Session type '{session_type}': Falling back to unbuffered stdin")
+            # pynput does not work on wayland
+            # fall back to reading single keystrokes from stdin
+            with SingleKeyInput() as key_input:
+                while True:
+                    key = key_input.get()
+                    response = on_press(key, sound_lib)
+                    if response == False:  # on_press returns False if the listener should be stopped and None otherwise
+                        break
+        else:
+            print(f"Session type '{session_type}': Using pynput")
+            with keyboard.Listener(
+                on_press=lambda key: on_press(key, sound_lib),
+                suppress=True) as listener:
+                listener.join()
     return 0
 
 
@@ -145,7 +160,10 @@ def make_sound_lib(samplerate, args):
         oscillator = oscillators[args.instrument]
         instrument = Instrument(oscillator, base_frequency=frequency, halflife=damping_halflife)
 
-        sound = convert_for_sounddevice(normalize(instrument.sound(t, x_out, x0), scale=amplitude), mode='clip')
+        sound = convert_for_sounddevice(normalize(instrument.sound(t, x_out, x0), scale=amplitude),
+                                        samplerate,
+                                        mode='clip',
+                                        device=args.device)
         sound_lib[keybindings[i]] = Sound(name=sound_name, sound=sound, max_stack=args.max_stack)
     print("\r"+" "*80+f"\rComputing sounds done")
     print("Key bindings:")
@@ -154,14 +172,13 @@ def make_sound_lib(samplerate, args):
 
 
 
-def on_press(key, sound_lib):
+def on_press(key: keyboard.Key|keyboard.KeyCode, sound_lib):
     try:
         sound = sound_lib[key.char]
         if not sound.is_empty():
             print(f'{sound.name}', end=' ', flush=True)
             sound.play()
     except AttributeError:
-        #print('special key {0} pressed'.format(key))
         if key is keyboard.Key.enter:
             print('Stopping Synthesizer')
             return False
